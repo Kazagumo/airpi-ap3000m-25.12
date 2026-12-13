@@ -53,50 +53,9 @@ set dhcp.lan.max_valid_lifetime='5400'
 delete dhcp.lan.ignore
 EOC
 
-# Firewall old project compatible layout.
-if ! uci -q show firewall.@zone[0] >/dev/null 2>&1; then
-  uci -q add firewall zone >/dev/null
-fi
-
-if ! uci -q show firewall.@zone[1] >/dev/null 2>&1; then
-  uci -q add firewall zone >/dev/null
-fi
-
-uci -q batch <<'EOC'
-set firewall.@zone[0].name='lan'
-set firewall.@zone[0].network='lan'
-set firewall.@zone[0].input='ACCEPT'
-set firewall.@zone[0].output='ACCEPT'
-set firewall.@zone[0].forward='ACCEPT'
-
-set firewall.@zone[1].name='wan'
-delete firewall.@zone[1].network
-add_list firewall.@zone[1].network='wwan'
-add_list firewall.@zone[1].network='wan'
-add_list firewall.@zone[1].network='wan6'
-set firewall.@zone[1].input='REJECT'
-set firewall.@zone[1].output='ACCEPT'
-set firewall.@zone[1].forward='REJECT'
-set firewall.@zone[1].masq='1'
-set firewall.@zone[1].mtu_fix='1'
-EOC
-
-if ! uci -q show firewall | grep -q "src='lan'.*dest='wan'"; then
-  uci -q add firewall forwarding >/dev/null
-  uci -q set firewall.@forwarding[-1].src='lan'
-  uci -q set firewall.@forwarding[-1].dest='wan'
-fi
-
-for svc in dnsmasq firewall network eqos turboacc ttyd; do
-  if [ -x "/etc/init.d/$svc" ]; then
-    /etc/init.d/"$svc" enable >/dev/null 2>&1 || true
-  fi
-done
-
 uci commit system
 uci commit network
 uci commit dhcp
-uci commit firewall
 
 echo "[Airpi] final network:"
 uci show network | grep -E 'br-lan|eth0|eth1|lan|wan|wwan' || true
